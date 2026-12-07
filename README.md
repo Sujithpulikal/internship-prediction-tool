@@ -1,25 +1,36 @@
-**Project Title: Intern Prediction**
+# Internship Prediction Tool
 
-This project aims to predict placement attrition (whether a student gets placed or not) and lead conversion (whether a lead will convert into a customer) using machine learning algorithms. The project explores and analyzes three datasets:
+A Flask web app with three prediction forms backed by trained scikit-learn models.
 
-1. **Placement Attrition Dataset**: Contains information about students' academic performance and whether they were placed in a job or not.
-2. **Lead Conversion Dataset**: Includes data on customer interactions and whether a lead successfully converted into a sale (e.g., lead source, interaction history).
-3. **Internship Dataset**: Focuses on predicting intern success based on skills, previous performance, and other relevant features.
+| Form | Route | Prediction |
+| --- | --- | --- |
+| Lead conversion | `/lead` | Whether a prospective student will convert based on their profile and interactions. |
+| Internship attrition | `/attrition` | Whether an intern will complete the program. |
+| Internship placement | `/placement` | Whether an intern will be placed based on performance, skills, and other internship details. |
 
-### Key Features:
-- **Supervised Learning**: Applied classification models such as Logistic Regression, Decision Trees, and Random Forests for predicting placement attrition and lead conversion.
-- **Data Preprocessing**: Included steps like handling missing values, feature scaling, encoding categorical variables, and performing feature selection.
-- **Model Evaluation**: Evaluated models using accuracy, precision, recall, F1 score, and confusion matrix metrics.
-- **Cross-Validation**: Used k-fold cross-validation to validate model performance and ensure reliability.
+## Run locally
 
-### Technologies Used:
-- **Python**
-- **Pandas, NumPy**
-- **Scikit-learn**
-- **Matplotlib, Seaborn**
-- **Jupyter Notebooks**
+From the repository root, create a virtual environment and install the dependencies. Use Python 3.10–3.12.
 
-### Datasets Overview:
-- **Placement Dataset**: Predicts if a student gets placed or not.
-- **Attrition Dataset**: Predicts if the student has completed the course or not.
-- **Lead Conversion Dataset**: Predicts if a lead will convert based on whether the lead course was taken or not.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install Flask "numpy<2" "scikit-learn==1.5.1"
+python app.py
+```
+
+On Windows PowerShell, use `python -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1`.
+
+Open <http://127.0.0.1:5000>, choose a prediction form, and submit it to see the result. Start the app from the repository root so it can find the bundled `.pkl` files. The scikit-learn pin matches the version recorded in those files.
+
+The placement result page currently uses lead-conversion wording. It displays the output of the placement model.
+
+## Models and training notebooks
+
+The web app loads the bundled models and categorical encoders at startup. The training CSVs are needed only to rerun the notebooks and are not included in this repository. To rerun a notebook, make its CSV available in the notebook's working directory.
+
+| Notebook | Training CSV | Bundled model and encoders |
+| --- | --- | --- |
+| [Lead conversion](models/lead_conversion.ipynb) | `lead_conversion_dataset.csv` | `model1.pkl`, `encoder.pkl` |
+| [Internship attrition](models/intern_attrition.ipynb) | `intern_attrition_dataset.csv` | `attrition.pkl`, `encoderatt.pkl` |
+| [Internship placement](models/Model_building_final.ipynb) | `intern_placement_dataset.csv` | `model2.pkl`, `label_encoders1.pkl` |

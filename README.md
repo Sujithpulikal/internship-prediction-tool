@@ -21,9 +21,7 @@ python app.py
 
 On Windows PowerShell, use `python -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1`.
 
-Open <http://127.0.0.1:5000>, choose a prediction form, and submit it to see the result. Start the app from the repository root so it can find the bundled `.pkl` files. The scikit-learn pin matches the version recorded in those files.
-
-The placement result page currently uses lead-conversion wording. It displays the output of the placement model.
+Open <http://127.0.0.1:5000>, choose a prediction form, and submit it to see the result. The scikit-learn pin matches the version recorded in those files.
 
 ## Models and training notebooks
 

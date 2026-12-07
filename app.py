@@ -1,18 +1,64 @@
-from flask import Flask,  request ,render_template
 import math
 import pickle
 import warnings
-warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
+from pathlib import Path
+
+from flask import Flask, abort, render_template, request
+from numpy import finfo, float32
+
 app = Flask(__name__)
+MODEL_DIR = Path(__file__).resolve().parent
+MAX_MODEL_VALUE = float(finfo(float32).max)
 
-model = pickle.load(open('model1.pkl', 'rb'))
-encoders = pickle.load(open('encoder.pkl', 'rb'))
 
-model1 = pickle.load(open('model2.pkl', 'rb'))
-encoders1 = pickle.load(open('label_encoders1.pkl', 'rb'))
+def load_artifact(filename):
+    with (MODEL_DIR / filename).open("rb") as artifact:
+        return pickle.load(artifact)
 
-model2 = pickle.load(open('attrition.pkl', 'rb'))
-encoders2 = pickle.load(open('encoderatt.pkl', 'rb'))
+
+def form_value(field, convert=str):
+    value = request.form.get(field, "").strip()
+    if not value:
+        abort(400, description=f"Enter a value for {field}.")
+    if convert is str:
+        return value
+    try:
+        number = convert(value)
+    except ValueError:
+        abort(400, description=f"Enter a number in the required format for {field}.")
+    if not -MAX_MODEL_VALUE <= number <= MAX_MODEL_VALUE:
+        abort(400, description=f"Enter a finite number in range for {field}.")
+    return number
+
+
+def encode_fields(encoders, fields):
+    encoded = {}
+    for field, value in fields.items():
+        try:
+            encoded[field] = int(encoders[field].transform([value])[0])
+        except ValueError:
+            abort(400, description=f"Select a valid value for {field}.")
+    return encoded
+
+
+def predict_class(model, features):
+    if any(not -MAX_MODEL_VALUE <= value <= MAX_MODEL_VALUE for value in features):
+        abort(400, description="The combination of inputs exceeds the model's numeric range.")
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore", message="X does not have valid feature names", category=UserWarning
+        )
+        return int(model.predict([features])[0])
+
+
+model = load_artifact("model1.pkl")
+encoders = load_artifact("encoder.pkl")
+
+model1 = load_artifact("model2.pkl")
+encoders1 = load_artifact("label_encoders1.pkl")
+
+model2 = load_artifact("attrition.pkl")
+encoders2 = load_artifact("encoderatt.pkl")
 
 @app.route("/")
 def home():
@@ -37,29 +83,31 @@ def about1():
 @app.route('/confirm', methods=['POST', 'GET'])
 def register():
     if request.method == "POST":
-        name = request.form.get('name')
-        age = int(request.form.get('age'))
-        course = request.form.get('course')
+        name = form_value("name")
+        age = form_value("age", int)
+        course = form_value("course")
 
-        leadsource=request.form.get('ls')
-        totalvisit=int(request.form.get('TotalVisits'))
-        timespentonwebsite=int(request.form.get('Tws'))
-        lastactivity=request.form.get('Las')
-        country=request.form.get('Country')
-        city=request.form.get('City')
-        occupation=request.form.get('Op')
-        tags = request.form.get('Tags')
-        leadquality=request.form.get('LQ')
-        pageviewpervisit=float(request.form.get('Pvpv'))
-        perferdcontactmethod=request.form.get('Pcm')
-        engagementscore=int(request.form.get('Es'))
-        Qualification=request.form.get('Qualification')
-        leadinterstlevel=int(request.form.get('Lil'))
-        contactedhour=int(request.form.get('Ch'))
-        daysincepastinteraction=int(request.form.get('Dsli'))
-        coursefee=float(request.form.get('Cfo'))
-        potentialscore=int(request.form.get('Ps'))
-        logtime=round(math.log(timespentonwebsite),6)
+        leadsource=form_value("ls")
+        totalvisit=form_value("TotalVisits", int)
+        timespentonwebsite=form_value("Tws", int)
+        lastactivity=form_value("Las")
+        country=form_value("Country")
+        city=form_value("City")
+        occupation=form_value("Op")
+        tags = form_value("Tags")
+        leadquality=form_value("LQ")
+        pageviewpervisit=form_value("Pvpv", float)
+        perferdcontactmethod=form_value("Pcm")
+        engagementscore=form_value("Es", int)
+        Qualification=form_value("Qualification")
+        leadinterstlevel=form_value("Lil", int)
+        contactedhour=form_value("Ch", int)
+        daysincepastinteraction=form_value("Dsli", int)
+        coursefee=form_value("Cfo", float)
+        potentialscore=form_value("Ps", int)
+        if timespentonwebsite < 0:
+            abort(400, description="Time spent on the website must be zero or greater.")
+        logtime = round(math.log(timespentonwebsite), 6) if timespentonwebsite else None
         interactiontime=timespentonwebsite*contactedhour
         
 
@@ -77,9 +125,7 @@ def register():
             "co1": city
         }
 
-        encoded_values = {}
-        for field, value in fields.items():
-            encoded_values[field] = int(encoders[field].transform([value]))
+        encoded_values = encode_fields(encoders, fields)
         
         course_encoded = encoded_values["Course"]
         leadsource_encoded = encoded_values["LeadSource"]
@@ -102,8 +148,7 @@ def register():
                       country_encoded,city_encoded,occupation_encoded,tags_encoded,leadquality_encoded,
                       pageviewpervisit,preferedcontactmethod_encoded,engagementscore,qualification_encoded,leadinterstlevel,
                       contactedhour,daysincepastinteraction,coursefee,potentialscore]
-        prediction = model.predict([predict_list])
-        y=int(prediction)
+        y = predict_class(model, predict_list)
         return render_template('confirm.html', a=name,b=age,c=course,d=leadsource,e=totalvisit,f=timespentonwebsite,g=lastactivity,
                                h=country,i=city,j=occupation,k=tags,l=leadquality,m=pageviewpervisit,
                                n=perferdcontactmethod,o=engagementscore,p=Qualification,q=leadinterstlevel,
@@ -114,21 +159,21 @@ def register():
 @app.route('/confirm1', methods=['POST', 'GET'])
 def register1():
     if request.method == "POST":
-        name = request.form.get('name')
-        age = int(request.form.get('age'))
-        department = request.form.get('department')
-        duration = int(request.form.get('duration'))
-        performance_score = float(request.form.get('performance_score'))
-        attendance_rate = float(request.form.get('attendance_rate'))
-        socio_status = request.form.get('socio_status')
-        projects = request.form.get('projects')
-        hours_worked = int(request.form.get('hours_worked'))
-        mentorship = request.form.get('mentorship')
-        distance = float(request.form.get('distance'))
-        job_satisfaction = request.form.get('job_satisfaction')
-        worklife_index = float(request.form.get('worklife_index'))
-        performance_adjusted = float(request.form.get('performance_adjusted'))
-        engagement = float(request.form.get('engagement'))
+        name = form_value("name")
+        age = form_value("age", int)
+        department = form_value("department")
+        duration = form_value("duration", int)
+        performance_score = form_value("performance_score", float)
+        attendance_rate = form_value("attendance_rate", float)
+        socio_status = form_value("socio_status")
+        projects = form_value("projects")
+        hours_worked = form_value("hours_worked", int)
+        mentorship = form_value("mentorship")
+        distance = form_value("distance", float)
+        job_satisfaction = form_value("job_satisfaction")
+        worklife_index = form_value("worklife_index", float)
+        performance_adjusted = form_value("performance_adjusted", float)
+        engagement = form_value("engagement", float)
         
 
         fields2 = {
@@ -140,9 +185,7 @@ def register1():
         }
 
 
-        encoded_values2 = {}
-        for field, value in fields2.items():
-            encoded_values2[field] = int(encoders2[field].transform([value]))
+        encoded_values2 = encode_fields(encoders2, fields2)
 
         department_encoded=encoded_values2['Department']
         socio_status_encoded=encoded_values2['Socioeconomic Status']
@@ -160,8 +203,7 @@ def register1():
         predict_list2=[age,department_encoded,duration,performance_score,attendance_rate,socio_status_encoded,projects_encoded
                       ,hours_worked,mentorship_encoded,distance,job_satisfaction_encoded,worklife_index,engagement]
 
-        prediction = model2.predict([predict_list2])
-        y=int(prediction)
+        y = predict_class(model2, predict_list2)
         
 
 
@@ -179,23 +221,22 @@ def register1():
 @app.route('/confirm2', methods=['POST', 'GET'])
 def register2():
     if request.method == "POST":
-        name1 = request.form.get('name1')
-        age1 = int(request.form.get('age1'))
-        department1 = request.form.get('department1')
-        duration1= int(request.form.get('duration1'))
-        performance_score1 = float(request.form.get('performance_score1'))
-        attendance_rate1 = float(request.form.get('attendance_rate1'))
-        socio_status1 = request.form.get('socio_status1')
-        projects1 = int(request.form.get('projects1'))
-        tech = float(request.form.get('tech_skill'))
-        soft = float(request.form.get('soft_skill'))
-        hours_worked1 = int(request.form.get('hours_worked1'))
-        mentorship1 = request.form.get('mentorship1')
-        distance1 = float(request.form.get('distance1'))
-        recommendscore = int(request.form.get('recommendation_score'))
+        name1 = form_value("name1")
+        age1 = form_value("age1", int)
+        department1 = form_value("department1")
+        duration1= form_value("duration1", int)
+        performance_score1 = form_value("performance_score1", float)
+        attendance_rate1 = form_value("attendance_rate1", float)
+        socio_status1 = form_value("socio_status1")
+        projects1 = form_value("projects1", int)
+        tech = form_value("tech_skill", float)
+        soft = form_value("soft_skill", float)
+        hours_worked1 = form_value("hours_worked1", int)
+        mentorship1 = form_value("mentorship1")
+        distance1 = form_value("distance1", float)
+        recommendscore = form_value("recommendation_score", int)
         skillcomposite = round((0.7*tech)+(0.3*soft),3)
         performpjt = performance_score1*projects1
-        placementindex = float(request.form.get('placement_likelihood'))
 
         
 
@@ -205,9 +246,7 @@ def register2():
             "Mentorship Level": mentorship1
         }
 
-        encoded_values1 = {}
-        for field, value in fields1.items():
-            encoded_values1[field] = int(encoders1[field].transform([value]))
+        encoded_values1 = encode_fields(encoders1, fields1)
 
         dept_encoded = encoded_values1["Department"]
         socio_status1_encoded = encoded_values1["Socioeconomic Status"]
@@ -221,15 +260,17 @@ def register2():
             socioengmnt=round(2*attendance_rate1,3)
 
         predict_list1=[age1,dept_encoded,duration1,performance_score1,attendance_rate1,socio_status1_encoded,
-                      projects1,tech,soft,hours_worked1,mentorship1_encoded,distance1,recommendscore,performpjt,placementindex,
-                      socioengmnt
+                      projects1,tech,soft,hours_worked1,mentorship1_encoded,distance1,recommendscore
                       ]
-        prediction1 = model1.predict([predict_list1])
+        prediction = predict_class(model1, predict_list1)
 
         return render_template('confirm2.html', a=name1,b=age1,c=department1,d=duration1,e=performance_score1,
                                f=attendance_rate1,g=socio_status1,
                                h=projects1,i=tech,j=soft,k=hours_worked1,l=mentorship1,m=distance1,
-                               n=recommendscore,o=skillcomposite,p=performpjt,q=placementindex,r=socioengmnt,s=int(prediction1))
+                               n=recommendscore,o=skillcomposite,p=performpjt,r=socioengmnt,s=prediction)
+
+    return render_template('placement.html')
+
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run()

@@ -4,7 +4,7 @@ A Flask web app that helps education and internship teams prioritize outreach, i
 
 ## App preview
 
-![Internship Prediction Tool homepage with links to the placement, lead conversion, and attrition forms](docs/images/home.png)
+![Internship placement form showing fields for department, attendance, projects, and skills](docs/images/placement.png)
 
 ## When to use each form
 
@@ -16,11 +16,19 @@ A Flask web app that helps education and internship teams prioritize outreach, i
 
 Use the predictions as one input alongside staff judgment.
 
-## How it works
+## High-level architecture
 
-1. Choose a form from the homepage, enter the requested details, and submit it.
-2. Flask validates the submission and uses the saved encoders to convert choices such as department or course into the values the model expects.
-3. The corresponding trained scikit-learn classifier returns a prediction. The result page shows the predicted outcome and a summary of the submitted details.
+```mermaid
+flowchart TD
+    Browser["Browser · Jinja form pages"] -->|Submit form| Flask["Flask · Prediction routes"]
+    Flask --> Validate["Validate inputs and encode categories"]
+    Validate --> Predict["Run the selected scikit-learn classifier"]
+    Predict --> Result["Jinja result page · Prediction and input summary"]
+    Result -->|Return HTML| Browser
+    Notebooks["Jupyter notebooks · Offline training"] --> Artifacts["Bundled pickle files · Encoders and classifiers"]
+    Artifacts -->|Encoders loaded at startup| Validate
+    Artifacts -->|Classifiers loaded at startup| Predict
+```
 
 ## Run locally
 

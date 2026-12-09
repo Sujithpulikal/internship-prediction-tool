@@ -2,10 +2,6 @@
 
 A Flask web app that helps education and internship teams prioritize outreach, identify interns who may need support, and plan placement preparation.
 
-## App preview
-
-![Internship placement form showing fields for department, attendance, projects, and skills](docs/images/placement.png)
-
 ## When to use each form
 
 | Form | Route | Inputs | How the prediction helps |
